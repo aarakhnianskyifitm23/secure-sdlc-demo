@@ -61,8 +61,9 @@ def sast():
     print(f"\n### Semgrep (знахідок: {len(sr)})\n")
     print(md_table(["Правило", "Рівень", "Місце", "CWE"], sr) if sr else "Знахідок немає.")
     deps = (a or {}).get("dependencies", [])
-    vulns = [(d["name"], d["version"], v["id"], ", ".join(v.get("fix_versions", [])))
-             for d in deps for v in d.get("vulns", [])]
+    vulns = list(dict.fromkeys(
+        (d["name"], d["version"], v["id"], ", ".join(v.get("fix_versions", [])))
+        for d in deps for v in d.get("vulns", [])))
     print(f"\n### pip-audit (пакетів: {len(deps)}, вразливостей: {len(vulns)})\n")
     print(md_table(["Пакет", "Версія", "Вразливість", "Виправлено у"], vulns) if vulns else "Вразливих залежностей немає.")
 
