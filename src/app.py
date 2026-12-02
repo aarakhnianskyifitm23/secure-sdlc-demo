@@ -13,15 +13,33 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+@app.after_request
+def security_headers(resp):
+    """CONF-2: заголовки безпеки для кожної відповіді."""
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    )
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+    resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    resp.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+    resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Server"] = "app"  # не розкриваємо версію сервера
+    return resp
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
 
 @app.route("/echo")
 def echo():
-    # Vulnerable to reflected XSS (intentionally)
-    msg = request.args.get("msg", "")
-    return f"<h1>Echo</h1><p>{msg}</p>"
+    # INP-1: шаблон Jinja2 екранує значення автоматично (Issue #2)
+    msg = request.args.get("msg", "")[:200]
+    return render_template("echo.html", msg=msg)
 
 @app.route("/search")
 def search():
