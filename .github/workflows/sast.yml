@@ -1,0 +1,58 @@
+name: SAST
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Встановлення сканерів
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit semgrep pip-audit
+          mkdir -p reports/sast
+
+      - name: Bandit
+        run: |
+          bandit -r src -f json -o reports/sast/bandit.json || true
+          bandit -r src | tee reports/sast/bandit.txt || true
+
+      - name: Semgrep
+        run: |
+          semgrep scan --metrics=off \
+            --config p/python --config p/flask --config p/owasp-top-ten --config .semgrep.yml \
+            --json --output reports/sast/semgrep.json src || true
+          semgrep scan --metrics=off \
+            --config p/python --config p/flask --config p/owasp-top-ten --config .semgrep.yml \
+            src | tee reports/sast/semgrep.txt || true
+
+      - name: pip-audit
+        run: |
+          pip-audit -r requirements.txt -f json -o reports/sast/pip-audit.json || true
+          pip-audit -r requirements.txt | tee reports/sast/pip-audit.txt || true
+
+      - name: Зведення у Job Summary
+        if: always()
+        run: python scripts/summarize.py sast >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Збереження звітів
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-reports
+          path: reports/sast/
+
+      - name: Security gate (High / ERROR зупиняють збірку)
+        run: python scripts/summarize.py gate

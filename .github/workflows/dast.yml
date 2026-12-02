@@ -1,0 +1,46 @@
+name: DAST (OWASP ZAP baseline)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Запуск застосунку
+        run: |
+          pip install -r requirements.txt
+          export DB_PATH="$RUNNER_TEMP/demo.sqlite3"
+          python src/db.py
+          nohup python -m flask --app src/app.py run --host=127.0.0.1 --port=5000 > app.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:5000/ > /dev/null && break; sleep 1; done
+          curl -sI http://127.0.0.1:5000/ | head -n 5
+
+      - name: ZAP Baseline Scan
+        run: |
+          mkdir -p reports/zap && chmod 777 reports/zap
+          docker run --rm --network host -v "$PWD/reports/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://127.0.0.1:5000 -a -r zap.html -J zap.json -I
+
+      - name: Зведення у Job Summary
+        if: always()
+        run: python scripts/summarize.py dast >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Збереження звіту
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: reports/zap/
