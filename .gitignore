@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+instance/
+*.sqlite3
+data/
+node_modules/
+.DS_Store
+coverage/

@@ -1,0 +1,35 @@
+# Власні правила Semgrep (базовий набір для навчального проєкту)
+rules:
+  - id: lab-flask-debug-enabled
+    languages: [python]
+    severity: ERROR
+    message: Flask запущено з debug=True; відладчик Werkzeug дозволяє виконання коду (CWE-489).
+    pattern: $APP.run(..., debug=True, ...)
+    metadata:
+      cwe: "CWE-489: Active Debug Code"
+
+  - id: lab-hardcoded-secret-default
+    languages: [python]
+    severity: ERROR
+    message: Для секрету сесії задано значення за замовчуванням у коді; використовуйте змінну оточення без дефолту (CWE-798).
+    pattern: os.environ.get("SECRET_KEY", "...")
+    metadata:
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+
+  - id: lab-sql-built-with-fstring
+    languages: [generic]
+    severity: ERROR
+    message: SQL-запит збирається f-рядком із підстановкою значень; використовуйте параметризовані запити (CWE-89).
+    pattern-regex: 'f"\s*(SELECT|INSERT|UPDATE|DELETE)\b[^"\n]*\{'
+    paths:
+      include: ["*.py"]
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+
+  - id: lab-plaintext-password-compare
+    languages: [python]
+    severity: WARNING
+    message: Пароль порівнюється відкритим текстом; зберігайте хеш і використовуйте check_password_hash (CWE-256).
+    pattern: $ROW["password"] == $PWD
+    metadata:
+      cwe: "CWE-256: Plaintext Storage of a Password"
